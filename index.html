@@ -762,11 +762,15 @@ function drawPano(){
   const s0=toScreen(toCam([e[0]+d0[0]*20,e[1],e[2]+d0[2]*20])),s1=toScreen(toCam([e[0]+d1[0]*20,e[1],e[2]+d1[2]*20]));
   if(!s0||!s1)return false;
   const fy=1/Math.tan(FOVY()*Math.PI/360)*H/2,sc=fy/PF,ang=Math.atan2(s1.y-s0.y,s1.x-s0.x);
-  let a=((az%360)+540)%360-180;const SB=stageIdx&&STG[stageIdx]&&STG[stageIdx]!=='loading'?STG[stageIdx]:null;
-  if(SB){const scS=fy/SPF,px=(a+180)*SPPD,w=360*SPPD;g.save();g.translate(s0.x,s0.y);g.rotate(ang);g.scale(scS,scS);g.imageSmoothingEnabled=true;
+  const SB=stageIdx&&STG[stageIdx]&&STG[stageIdx]!=='loading'?STG[stageIdx]:null;
+  // PC 앞뒤·좌우 이동: 배경을 당겨 보이게(원근) — 앞으로 가면 커지고 옆으로 가면 비껴 보인다
+  const rv=dirVec(az+90),fwd=e[0]*d0[0]+e[2]*d0[2],lat=e[0]*rv[0]+e[2]*rv[2];
+  const R=SB?11:Math.max(2,Math.min(ROOM.hx/Math.max(1e-3,Math.abs(d0[0])),ROOM.hz/Math.max(1e-3,Math.abs(d0[2])))),RR=Math.max(R*.35,R-fwd),kz=R/RR;
+  let a=(((az+Math.atan2(lat,RR)*180/Math.PI)%360)+540)%360-180;
+  if(SB){const scS=fy/SPF*kz,px=(a+180)*SPPD,w=360*SPPD;g.save();g.translate(s0.x,s0.y);g.rotate(ang);g.scale(scS,scS);g.imageSmoothingEnabled=true;
     const half=W/scS*1.2;for(const o of[-w,0,w]){const x0=-px+o;if(x0<half&&x0+w>-half)g.drawImage(SB,x0,-SHZ)}g.restore();return true}
   const px=(a+180+MARG)*PPD;
-  g.save();g.translate(s0.x,s0.y);g.rotate(ang);g.scale(sc,sc);g.imageSmoothingEnabled=true;g.drawImage(PANO,-px,-HZ);g.restore();
+  g.save();g.translate(s0.x,s0.y);g.rotate(ang);g.scale(sc*kz,sc*kz);g.imageSmoothingEnabled=true;g.drawImage(PANO,-px,-HZ);g.restore();
   return true;
 }
 
@@ -952,7 +956,7 @@ function pointer(F,a,n){
 const relDeg=F=>Math.atan2(F.cc[0],-F.cc[2])*180/Math.PI;
 function sideOf(d){return d===0?'F':Math.abs(d)>=150?'B':d<0?'L':'R'}
 function callout(n){
-  const sd=sideOf(n.dir),a=Math.abs(n.dir);
+  const sd=sideOf(n.dir),a=Math.round(Math.abs(n.dir));
   const mn=MV[n.id].n;if(n.src){const sw={F:'정면',L:'왼쪽',R:'오른쪽',B:'뒤'}[sd],ot=OPENS[n.open].txt;S.callout={txt:`${sd==='L'?'◀ ':''}${sw} ${n.foe}! ${ot} → ${mn}!${sd==='R'?' ▶':''}`,sd,t:now()};
     if(voOn&&window.speechSynthesis){try{const u=new SpeechSynthesisUtterance(`${sw} ${n.foe}, ${ot}, ${mn}`);u.lang='ko-KR';u.rate=1.35;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}return}
   const txt={F:`▲ 정면, ${mn}!`,L:`◀ 왼쪽 ${a}°, ${mn}!`,R:`오른쪽 ${a}°, ${mn}! ▶`,B:`⚠ 뒤다! ${mn}!`}[sd];
