@@ -75,7 +75,8 @@ button:disabled{opacity:.55;cursor:wait}
   <p class="how" id="load">군가 장전 중… 0%</p>
   <p class="warn">⚠ 제자리에서 몸만 돌리며 하십시오. 주변 1m를 비우고, 폰은 두 손으로 꽉 쥐십시오.</p>
   <p class="how">적이 나타나면 먼저 <b>「오른쪽, 우하사선 방어!」</b>처럼 숙제를 불러 줍니다. 듣자마자 그쪽으로 몸을 돌려 적을 화면 가운데 두고, 「지금!」 종이 울릴 즈음 화면 <b>가운데서</b> 점선 화살표대로 그으십시오. 초급은 조금 일찍 베어도 인정합니다. <b style="color:#ffcf5a">금색</b>은 공격, <b style="color:#7cc4ff">파란색</b>은 방어입니다. 적을 보지 않고 그으면 헛칼입니다.</p>
-  <div class="row"><button class="alt" id="bVo">구령 소리: 켬</button><button class="alt" id="bFoot">발놀림 수련: 켬</button></div>
+  <div class="row"><button class="alt" id="bVo">구령 소리: 켬</button><button class="alt" id="bFoot">발놀림 수련: 켬</button><button class="alt" id="bWarp">🌏 원정 워프: 켬</button></div>
+  <p class="how"><b>🌏 원정 워프</b>: 여섯 번 베고 막을 때마다 수련장이 바뀝니다. 도장 → 죽림 → 솔숲 → 들판 → 강가 → 바다 → 몽골 별밤 → 캐나다 → 코네티컷 → 워싱턴 → 서울 → 광주 → 한산도 통제영 → 거북선 → 명량 울돌목!</p>
   <p class="how"><b>발놀림 수련</b>: 공격은 「들어가며」 한 걸음 들어가 베고, 방어는 「빠지며」 한 걸음 빠져 막으십시오. 걸음이 잡히면 가산점이 붙습니다.</p>
   <div class="sync">박자가 어긋나면 보정 <button class="alt" id="sMinus" aria-label="박자 보정 빠르게">−</button><b id="sVal">0ms</b><button class="alt" id="sPlus" aria-label="박자 보정 느리게">+</button></div>
   <p class="how" id="bestLine"></p>
@@ -170,6 +171,7 @@ const showSync=()=>{$('sVal').textContent=(sync>0?'+':'')+sync+'ms'};showSync();
 $('sMinus').onclick=()=>{sync=Math.max(-300,sync-20);store.set('gba_sync',sync);showSync()};
 $('sPlus').onclick=()=>{sync=Math.min(300,sync+20);store.set('gba_sync',sync);showSync()};
 const bestLine=()=>{const b=store.get('gba_best',null),lv=store.get('gba_bestLv',0);$('bestLine').textContent=(b?`최고 기록: ${b.score.toLocaleString()}점 · ${b.belt}`:'')+(lv?` · 실전 최고 LV ${lv}`:'')};bestLine();
+let warpOn=store.get('gba_warp',true);$('bWarp').onclick=()=>{warpOn=!warpOn;store.set('gba_warp',warpOn);$('bWarp').textContent='🌏 원정 워프: '+(warpOn?'켬':'끔')};$('bWarp').textContent='🌏 원정 워프: '+(warpOn?'켬':'끔');
 $('bFoot').onclick=()=>{footOn=!footOn;store.set('gba_foot',footOn);$('bFoot').textContent='발놀림 수련: '+(footOn?'켬':'끔')};$('bFoot').textContent='발놀림 수련: '+(footOn?'켬':'끔');
 $('bVo').onclick=()=>{voOn=!voOn;store.set('gba_vo',voOn);$('bVo').textContent='구령 소리: '+(voOn?'켬':'끔')};$('bVo').textContent='구령 소리: '+(voOn?'켬':'끔');
 
@@ -363,7 +365,7 @@ async function go(lv){
 }
 function start(lv){
   stopScheduled();try{src&&src.stop()}catch(e){}
-  S=lv===3?newEndless():newGame(lv);
+  S=lv===3?newEndless():newGame(lv);S.warpT=-99;S.stageFlash=-99;S.wk=0;stageReset();
   src=ac.createBufferSource();src.buffer=buf;src.connect(musicGain);if(lv===3){src.loop=true;src.loopStart=0;src.loopEnd=buf.duration}
   t0=ac.currentTime+.6;src.start(t0);playing=true;
   sayAt('GO',t0+.2);if(lv===2)SECTIONS.forEach(s=>sayAt(s.id,t0+s.t));
@@ -447,7 +449,7 @@ function slash(ang){
   const fxAt=F.chest||{x:W/2,y:H*.4};
   if(!(F.off<=cone&&F.chest)){n.hit=2;n.res={ok:0,t};S.cnt.m++;S.cnt.blind++;S.combo=0;S.flash=t;S.fx.push({x:W/2,y:H*.35,txt:'헛칼! 적을 마주 보고 베라!',c:'#ff8a80',t});endlessHit(false,m.k);return}
   if(!m.ang.some(a=>angDiff(a,ang)<=tol)){n.hit=2;n.res={ok:0,t};S.cnt.m++;S.combo=0;S.flash=t;S.fx.push({x:fxAt.x,y:fxAt.y-60,txt:'방향이 틀렸다!',c:'#ff8a80',t});endlessHit(false,m.k);return}
-  const dt=Math.abs(n.t-t);n.hit=1;n.res={ok:1,t,ang};endlessHit(true,m.k);
+  const dt=Math.abs(n.t-t);n.hit=1;n.res={ok:1,t,ang};endlessHit(true,m.k);warpTick();
   const GT=[[.14,.35],[.1,.22],[.08,.15]][S.dl];let pts,txt,c;if(dt<GT[0]){pts=300;txt='완벽!';c='#ffd54a';S.cnt.p++}else if(dt<GT[1]){pts=150;txt='좋다!';c='#7fe08a';S.cnt.g++}else{pts=60;txt='아슬';c='#9ec9ff';S.cnt.o++}
   let mult=1+Math.min(6,Math.floor(S.combo/10))*.1;
   if(footOn&&stepped(n,m.k==='atk')){mult*=1.3;S.cnt.foot++;txt+=m.k==='atk'?' 들어가며!':' 빠지며!'}
@@ -712,6 +714,46 @@ async function buildPano(onP){
   for(let row=0;row<PH;row++){const o=row*PW;for(let i=0;i<off;i++){D[o+i]=D[o+base+i];D[o+off+base+i]=D[o+off+i]}}
   x.putImageData(img,0,0);PANO=c;panoReady=true;onP&&onP(1);
 }
+/* ===== 원정 워프: 15관문 수련장 (미리 그려 둔 360° 파노라마, 8px/도) ===== */
+const STAGES=[
+ {f:null,n:'회룡고조 용두도장',s:'출정! 도장에서 검을 잡았다'},
+ {f:'st_02_bamboo.jpg',n:'죽림 수련터',s:'대나무처럼 곧게, 바람처럼 빠르게!'},
+ {f:'st_03_pine.jpg',n:'솔숲',s:'푸른 솔처럼 꺾이지 않는 기상!'},
+ {f:'st_04_field.jpg',n:'너른 들판',s:'탁 트인 들에서 숨을 크게 쉬어라!'},
+ {f:'st_05_river.jpg',n:'강가',s:'흐르는 물처럼 끊김 없는 검!'},
+ {f:'st_06_sea.jpg',n:'바닷가',s:'파도를 베어라, 바다가 길을 연다!'},
+ {f:'st_07_mongol.jpg',n:'몽골 초원의 별밤',s:'별이 쏟아지는 초원, 말발굽 소리를 들어라!'},
+ {f:'st_08_canada.jpg',n:'캐나다 대지',s:'넓은 땅, 넓은 마음, 큰 검!'},
+ {f:'st_09_connecticut.jpg',n:'코네티컷 가을 마을',s:'바다 건너 동지가 사는 고장, 단풍 속 수련!'},
+ {f:'st_10_dc.jpg',n:'워싱턴 DC',s:'세계의 수도에서 이순신검도를 떨쳐라!'},
+ {f:'st_11_seoul.jpg',n:'서울 광화문 광장',s:'장군님 동상 앞, 노을 속 귀환!'},
+ {f:'st_12_gwangju.jpg',n:'빛고을 광주 · 무등산 아래',s:'고향의 빛을 검에 담아라!'},
+ {f:'st_13_tongjeyeong.jpg',n:'한산도 삼도수군 통제영',s:'장군의 본진에 입영하라!'},
+ {f:'st_14_turtle.jpg',n:'거북선 등판 위',s:'돌격선 거북선, 적진으로!'},
+ {f:'st_15_myeongnyang.jpg',n:'명량 울돌목',s:'신에게는 아직 열두 척의 배가 있습니다!'}];
+const SPPD=8,SPF=SPPD*180/Math.PI,SHZ=Math.round(1.3*SPF);
+let stageIdx=0,stageLap=0;const STG={};
+async function loadStage(i){const st=STAGES[i];if(!st||!st.f||STG[i])return;STG[i]='loading';
+  try{const r=await fetch(st.f);const b=await r.blob();STG[i]=await createImageBitmap(b)}catch(e){try{const im=new Image();im.src=st.f;await im.decode();STG[i]=im}catch(e2){STG[i]=null}}}
+const stageReady=i=>!STAGES[i].f||(STG[i]&&STG[i]!=='loading');
+function stageReset(){stageIdx=0;stageLap=0;freeStages(0);loadStage(1)}
+function freeStages(keep){for(const k in STG){const i=+k;if(i!==keep&&i!==(keep+1)%STAGES.length&&STG[k]&&STG[k]!=='loading'){try{STG[k].close&&STG[k].close()}catch(e){}delete STG[k]}}}
+function warpTick(){if(!warpOn||!S||S.done)return;S.wk=(S.wk||0)+1;if(S.wk%6===0)S.warpWant=1}
+function warpUpdate(t){
+  if(S.warpWant&&!(S.warpT>t-1.2)){const ni=(stageIdx+1)%STAGES.length;if(stageReady(ni)){S.warpWant=0;S.warpT=t;S.warpTo=ni;S.warpSw=0;warpSound()}else loadStage(ni)}
+  if(S.warpT>-9&&!S.warpSw&&t-S.warpT>.38){S.warpSw=1;if(S.warpTo===0)stageLap++;stageIdx=S.warpTo;S.stageFlash=t;freeStages(stageIdx);loadStage((stageIdx+1)%STAGES.length)}
+}
+function warpSound(){if(!ac)return;const t=ac.currentTime;const o=ac.createOscillator(),gg=ac.createGain();o.type='sawtooth';o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(1400,t+.4);o.frequency.exponentialRampToValueAtTime(220,t+.8);gg.gain.setValueAtTime(.0001,t);gg.gain.exponentialRampToValueAtTime(.12,t+.1);gg.gain.exponentialRampToValueAtTime(.001,t+.85);const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=2200;o.connect(f).connect(gg).connect(ac.destination);o.start(t);o.stop(t+.9);whooshNow()}
+function drawWarp(t){
+  if(S.warpT>-9){const a=(t-S.warpT)/.8;if(a>=0&&a<1){const cx=W/2,cy=H*.45,R=Math.hypot(W,H);g.save();g.strokeStyle='rgba(220,240,255,.85)';g.lineCap='round';
+    for(let i=0;i<70;i++){const an=i*2.399,r0=R*(.08+((i*.137+a*1.6)%1)*.6),len=R*(.05+.35*Math.sin(a*Math.PI));g.lineWidth=1+(i%3);g.globalAlpha=.6*Math.sin(a*Math.PI);g.beginPath();g.moveTo(cx+Math.cos(an)*r0,cy+Math.sin(an)*r0);g.lineTo(cx+Math.cos(an)*(r0+len),cy+Math.sin(an)*(r0+len));g.stroke()}
+    g.globalAlpha=Math.max(0,1-Math.abs(a-.47)/.3)*.85;g.fillStyle='#fff';g.fillRect(0,0,W,H);g.restore()}}
+  if(S.stageFlash>-9&&t-S.stageFlash<3.2){const a=(t-S.stageFlash)/3.2,al=a<.1?a/.1:a>.8?(1-a)/.2:1,st=STAGES[stageIdx];g.save();g.globalAlpha=al;g.textAlign='center';
+    const y=H*.64,fs=Math.min(28,W/14);g.fillStyle='rgba(0,0,0,.55)';g.fillRect(0,y-fs*1.6,W,fs*3.6);
+    g.font=`400 ${fs*.6}px "Black Han Sans",sans-serif`;g.fillStyle='#e8b43c';g.fillText(`II[]II 제${stageIdx+1}관문${stageLap?' · '+(stageLap+1)+'회차':''}`,W/2,y-fs*.6);
+    g.font=`400 ${fs}px "Black Han Sans",sans-serif`;g.fillStyle='#fff';g.fillText(st.n,W/2,y+fs*.45);
+    g.font=`700 ${fs*.5}px "Noto Sans KR",sans-serif`;g.fillStyle='#ffd54a';g.fillText(st.s,W/2,y+fs*1.35);g.restore()}
+}
 const FOVY=()=>mode==='desk'?62:58;
 function drawPano(){
   if(!panoReady)return false;
@@ -720,7 +762,10 @@ function drawPano(){
   const s0=toScreen(toCam([e[0]+d0[0]*20,e[1],e[2]+d0[2]*20])),s1=toScreen(toCam([e[0]+d1[0]*20,e[1],e[2]+d1[2]*20]));
   if(!s0||!s1)return false;
   const fy=1/Math.tan(FOVY()*Math.PI/360)*H/2,sc=fy/PF,ang=Math.atan2(s1.y-s0.y,s1.x-s0.x);
-  let a=((az%360)+540)%360-180;const px=(a+180+MARG)*PPD;
+  let a=((az%360)+540)%360-180;const SB=stageIdx&&STG[stageIdx]&&STG[stageIdx]!=='loading'?STG[stageIdx]:null;
+  if(SB){const scS=fy/SPF,px=(a+180)*SPPD,w=360*SPPD;g.save();g.translate(s0.x,s0.y);g.rotate(ang);g.scale(scS,scS);g.imageSmoothingEnabled=true;
+    const half=W/scS*1.2;for(const o of[-w,0,w]){const x0=-px+o;if(x0<half&&x0+w>-half)g.drawImage(SB,x0,-SHZ)}g.restore();return true}
+  const px=(a+180+MARG)*PPD;
   g.save();g.translate(s0.x,s0.y);g.rotate(ang);g.scale(sc,sc);g.imageSmoothingEnabled=true;g.drawImage(PANO,-px,-HZ);g.restore();
   return true;
 }
@@ -1036,7 +1081,7 @@ function hud(t){
   if(toastMsg&&performance.now()-toastMsg.t<4000){g.font='700 15px "Noto Sans KR",sans-serif';g.fillStyle='#000c';const tw=g.measureText(toastMsg.s).width+24;g.fillRect(W/2-tw/2,H*.15,tw,32);g.fillStyle='#ffcf5a';g.fillText(toastMsg.s,W/2,H*.15+16)}
   if(!S||!playing)return;
   g.fillStyle='#ffffff22';g.fillRect(0,top+40,W,3);g.fillStyle='#e8b43c';g.fillRect(0,top+40,W*Math.min(1,t/SONG_LEN),3);
-  compass();
+  compass();warpUpdate(t);drawWarp(t);
   if(S.endless){const y=TOPY()+18,w=Math.min(W*.6,280),x=W/2-w/2,hp=S.hp/100;g.fillStyle='#000a';g.fillRect(x-2,y-2,w+4,14);g.fillStyle=hp>.5?'#3ec46d':hp>.25?'#f5c400':'#ff3b30';g.fillRect(x,y,w*hp,10);
     g.font='900 12px "Noto Sans KR",sans-serif';g.textAlign='right';g.fillStyle='#fff';g.fillText('목숨',x-6,y+6);g.textAlign='left';g.fillStyle='#ffd54a';g.font='400 18px "Black Han Sans",sans-serif';g.fillText('LV '+S.level,x+w+8,y+7);
     if(t-S.lvFlash<1.4){const a=(t-S.lvFlash)/1.4;g.globalAlpha=1-a;g.font='400 40px "Black Han Sans",sans-serif';g.textAlign='center';g.lineWidth=6;g.strokeStyle='#000';g.fillStyle='#ffd54a';const s2='LV '+S.level+' 승급!';g.strokeText(s2,W/2,H*.3-a*30);g.fillText(s2,W/2,H*.3-a*30);g.globalAlpha=1}
@@ -1074,7 +1119,7 @@ function render(){
 function loop(){if(xrSession)return;render();requestAnimationFrame(loop)}
 setTimeout(()=>buildPano(p=>{if(!songOK||p<1)$('load').textContent=`도장 짓는 중… ${Math.round(p*100)}%`;if(p>=1)ready()}),50);
 requestAnimationFrame(loop);
-window.__gb={drawW:(x,nm,tt,wk,gd,fc,nr)=>{const o=g;g=x;try{warrior(nm,tt,wk,gd,fc,nr)}finally{g=o}},get S(){return S},now,slash,VIEW,go,setYaw:v=>{deskYaw=v},get mode(){return mode},chart,setFoot:v=>{footOn=v}};
+window.__gb={start:l=>start(l),warpTick:()=>warpTick(),get stage(){return stageIdx},setStage:i=>{stageIdx=i;loadStage(i)},STG,drawW:(x,nm,tt,wk,gd,fc,nr)=>{const o=g;g=x;try{warrior(nm,tt,wk,gd,fc,nr)}finally{g=o}},get S(){return S},now,slash,VIEW,go,setYaw:v=>{deskYaw=v},get mode(){return mode},chart,setFoot:v=>{footOn=v}};
 }
 </script>
 </body>
