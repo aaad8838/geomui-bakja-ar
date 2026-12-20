@@ -210,7 +210,7 @@ function makeAC(){if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)
 async function ensureAudio(){makeAC();if(ac.state==='suspended')await ac.resume();if(!buf)buf=await ac.decodeAudioData(bytes.slice(0))}
 const VO={};
 async function loadVO(){const ids=[...Object.keys(MV),...Object.keys(MV).map(k=>'F_'+k),'BACK','HANA','JJ','FK','OK','Y1','Y2','Y3','LOL',...Array.from({length:20},(_,i)=>'C'+(i+1)),...Array.from({length:10},(_,i)=>'T'+(i+1)*10),'BAE','HAM','RUN','GO','SHOFAR',...SECTIONS.map(s=>s.id)];
-  await Promise.all(ids.map(async id=>{try{const r=await fetch('vo_'+id+'.mp3');if(r.ok)VO[id]={bytes:await r.arrayBuffer()}}catch(e){}}))}
+  await Promise.all(ids.map(async id=>{for(let k=0;k<3&&!VO[id];k++){try{const r=await fetch('vo_'+id+'.mp3');if(r.ok)VO[id]={bytes:await r.arrayBuffer()};else if(r.status===404)break}catch(e){await new Promise(z=>setTimeout(z,400*(k+1)))}}}))}
 const voReady=loadVO();
 async function decodeVO(){for(const k in VO){if(!VO[k].buf&&VO[k].bytes){try{VO[k].buf=await ac.decodeAudioData(VO[k].bytes.slice(0))}catch(e){}}}}
 let scheduled=[],musicGain=null,voGain=null;
@@ -920,6 +920,14 @@ function warrior(st,tt,walk,guard,facing,near,o){o=o||{};
   if(S.hat==='samo'){poly([hx2-9,top+3,hx2+9,top+3,hx2+8,top-9,hx2-8,top-9],'#0d0d0f');g.fillStyle='#0d0d0f';g.beginPath();g.ellipse(hx2,top-9,7,5,0,Math.PI,0);g.fill();
     for(const s of[-1,1]){g.beginPath();g.ellipse(hx2+s*15,top-3+fl(50+s)*.3,7,2.6,s*.2,0,7);g.fill()}}
 }
+/* 제미나이 입체 적 그림 (못 불러오면 원래 코드 그림으로 대신) : 발=(0,0), 두건 끝까지 키 100 */
+const FOE_IMG={};for(const[k,f]of[['토착왜구','f1'],['한양마속','f2'],['사무기탄','f3'],['상례견','f4'],['십상시','f5']]){const im=new Image();let tr=0;im.onerror=()=>{if(tr++<3)setTimeout(()=>{im.src=f+'.png?r='+tr},600*tr)};im.src=f+'.png';FOE_IMG[k]=im}
+function foeSprite(nm,tt,walk,facing,near,o){
+  const im=FOE_IMG[nm];if(!im||!im.complete||!im.naturalWidth)return false;
+  const hh=125,ww=hh*im.naturalWidth/im.naturalHeight,st=Math.sin(walk),sw=o.swing||0;
+  g.save();g.translate(0,Math.abs(st)*-2.2);g.rotate(st*.022+facing*.04-sw*.16);g.transform(1,0,Math.sin(tt*1.7)*.008,1,0,0);g.scale(1+sw*.1,(1+Math.sin(tt*2.6)*.012)*(1+sw*.1));
+  if(near){const gl=g.createRadialGradient(0,-60,4,0,-60,62);gl.addColorStop(0,'rgba(255,50,35,.42)');gl.addColorStop(1,'rgba(255,50,35,0)');g.fillStyle=gl;g.fillRect(-62,-122,124,124)}
+  g.drawImage(im,-ww*.52,-hh+2,ww,hh);g.restore();return true}
 function drawFoe(n,F,al,p,o){o=o||{};
   if(!F.feet||!F.head)return;const m=MV[n.id],sc=F.h/100,tt=performance.now()/1000;
   const walk=o.walk!=null?o.walk:p<.97?n.t*3+p*n.trav*6.5:0,guard=m.k==='def'?Math.min(1,Math.max(0,(p-.6)/.3)):Math.max(0,Math.min(.35,(p-.7)));
@@ -927,10 +935,10 @@ function drawFoe(n,F,al,p,o){o=o||{};
   // 거리감: 멀수록 도장 공기색에 섞임
   g.save();g.globalAlpha=al;
   g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(F.feet.x,F.feet.y,30*sc,7*sc,0,0,7);g.fill();
-  g.translate(F.feet.x,F.feet.y);g.scale(sc,sc);if(o.flinch)g.rotate(-o.flinch*.18*(facing>=0?1:-1));warrior(n.foe,tt+n.i*1.7,walk,guard,facing,near,o);
+  g.translate(F.feet.x,F.feet.y);g.scale(sc,sc);if(o.flinch)g.rotate(-o.flinch*.18*(facing>=0?1:-1));if(!foeSprite(n.foe,tt+n.i*1.7,walk,facing,near,o))warrior(n.foe,tt+n.i*1.7,walk,guard,facing,near,o);
   g.restore();
   if(p<.9&&!o.noTag){g.save();g.globalAlpha=al*(1-Math.max(0,(p-.75)/.15));const fs=Math.max(11,Math.min(18,8+F.h*.05));g.font=`700 ${fs}px "Noto Sans KR",sans-serif`;g.textAlign='center';g.textBaseline='middle';
-    const w=g.measureText(n.foe).width+12,y=F.feet.y+fs*.9;g.fillStyle='#8b0f18d9';g.fillRect(F.feet.x-w/2,y-fs*.7,w,fs*1.4);g.fillStyle='#fff';g.fillText(n.foe,F.feet.x,y);g.restore()}
+    const tag=o.open&&OPENS[o.open]?n.foe+' · '+OPENS[o.open].txt:n.foe,w=g.measureText(tag).width+12,y=F.feet.y+fs*.9;g.fillStyle='#8b0f18d9';g.fillRect(F.feet.x-w/2,y-fs*.7,w,fs*1.4);g.fillStyle='#fff';g.fillText(tag,F.feet.x,y);g.restore()}
 }
 function drawRange(n,t,F){
   const d=n.t-t;if(d>1.6||!F.chest)return;const cx=F.chest.x,cy=F.chest.y,r0=Math.max(34,F.h*.42),hot=Math.abs(d)<.09;
@@ -1139,7 +1147,7 @@ function render(){
 function loop(){if(xrSession)return;render();requestAnimationFrame(loop)}
 setTimeout(()=>buildPano(p=>{if(!songOK||p<1)$('load').textContent=`도장 짓는 중… ${Math.round(p*100)}%`;if(p>=1)ready()}),50);
 requestAnimationFrame(loop);
-window.__gb={start:l=>start(l),warpTick:()=>warpTick(),get stage(){return stageIdx},setStage:i=>{stageIdx=i;loadStage(i)},STG,drawW:(x,nm,tt,wk,gd,fc,nr)=>{const o=g;g=x;try{warrior(nm,tt,wk,gd,fc,nr)}finally{g=o}},get S(){return S},now,slash,VIEW,go,setYaw:v=>{deskYaw=v},get mode(){return mode},chart,setFoot:v=>{footOn=v}};
+window.__gb={start:l=>start(l),warpTick:()=>warpTick(),get stage(){return stageIdx},setStage:i=>{stageIdx=i;loadStage(i)},STG,FOE_IMG,drawW:(x,nm,tt,wk,gd,fc,nr)=>{const o=g;g=x;try{warrior(nm,tt,wk,gd,fc,nr)}finally{g=o}},get S(){return S},now,slash,VIEW,go,setYaw:v=>{deskYaw=v},get mode(){return mode},chart,setFoot:v=>{footOn=v}};
 }
 </script>
 </body>
