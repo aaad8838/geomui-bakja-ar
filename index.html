@@ -182,7 +182,7 @@ addEventListener('resize',fit);fit();
 /* ================= 작전 방식 탐지: XR(걸음까지) · 자이로(회전) · PC ================= */
 const coarse=matchMedia('(pointer:coarse)').matches;
 let modes=[],mode='desk',xrOK=false;
-const MODE_TXT={xr:'<b>AR 정밀</b> — 카메라 + 걸음 인식 (갤럭시 크롬)',gyro:'<b>도장 회전</b> — 폰을 들고 몸을 돌려 도장 안을 둘러보기',desk:'<b>PC 연습</b> — A·D/←→ 몸 돌리기 · W·S/↑↓ 들어가기·빠지기 · 마우스로 긋기'};
+const MODE_TXT={xr:'<b>AR 정밀</b> — 카메라 + 걸음 인식 (갤럭시 크롬)',gyro:'<b>도장 회전</b> — 폰을 들고 몸을 돌려 도장 안을 둘러보기',desk:'<b>PC 연습</b> — A·D/←→ 몸 돌리기 · W·S/↑↓ 들어가기·빠지기 (두 번 따닥 = 확 돌진·후퇴) · 마우스로 긋기'};
 async function detect(){
   try{xrOK=!!(navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar'))}catch(e){xrOK=false}
   modes=[];if(coarse&&'DeviceOrientationEvent' in window)modes.push('gyro');modes.push('desk');
@@ -265,7 +265,8 @@ let deskYaw=0,turnDir=0,deskPos=[0,0];const KEYS=new Set();
 const hold=(el,d)=>{el.onpointerdown=e=>{e.stopPropagation();turnDir=d};el.onpointerup=el.onpointerleave=el.onpointercancel=()=>{turnDir=0}};hold($('tL'),1);hold($('tR'),-1);
 // PC: A·D / ←→ 몸 돌리기, W·S / ↑↓ 들어가기·빠지기, 마우스로 긋기
 const KMAP={a:'L',arrowleft:'L',q:'L',d:'R',arrowright:'R',e:'R',w:'F',arrowup:'F',s:'B',arrowdown:'B'};
-addEventListener('keydown',e=>{const k=KMAP[e.key.toLowerCase()]||KMAP[e.code==='KeyW'?'w':e.code==='KeyS'?'s':e.code==='KeyA'?'a':e.code==='KeyD'?'d':''];if(k){KEYS.add(k);if(e.key.startsWith('Arrow'))e.preventDefault()}});
+const dash={left:0,dir:0,speed:9},lastTap={F:0,B:0};
+addEventListener('keydown',e=>{const k=KMAP[e.key.toLowerCase()]||KMAP[e.code==='KeyW'?'w':e.code==='KeyS'?'s':e.code==='KeyA'?'a':e.code==='KeyD'?'d':''];if(k){if(!e.repeat&&(k==='F'||k==='B')){const tn=performance.now();if(tn-lastTap[k]<320){dash.left=.2;dash.dir=k==='F'?1:-1;lastTap[k]=0;try{whooshNow()}catch(_){}}else lastTap[k]=tn}KEYS.add(k);if(e.key.startsWith('Arrow'))e.preventDefault()}});
 addEventListener('keyup',e=>{const k=KMAP[e.key.toLowerCase()]||KMAP[e.code==='KeyW'?'w':e.code==='KeyS'?'s':e.code==='KeyA'?'a':e.code==='KeyD'?'d':''];if(k)KEYS.delete(k)});
 addEventListener('blur',()=>KEYS.clear());
 cv.addEventListener('wheel',e=>{if(mode==='desk'){deskYaw-=e.deltaY*.003;e.preventDefault()}},{passive:false});
@@ -1108,7 +1109,7 @@ function updateView(){
   const nowMs=performance.now(),dt=Math.min(.1,(nowMs-lastT)/1000);lastT=nowMs;
   if(mode==='gyro'&&gyroQ){if(yaw0===null)yaw0=yawOf(gyroQ);const tq=qMul(qAxis([0,1,0],-yaw0),gyroQ),c=VIEW.rot;let dot=c[0]*tq[0]+c[1]*tq[1]+c[2]*tq[2]+c[3]*tq[3];const sg=dot<0?-1:1,k=.7;let q=c.map((v,i)=>v*(1-k)+tq[i]*sg*k);const l=Math.hypot(...q);VIEW.rot=q.map(v=>v/l);VIEW.eye=[0,EYE_H,0];VIEW.viewM=VIEW.proj=null}
   else if(mode==='desk'){const tr=turnDir+(KEYS.has('L')?1:0)-(KEYS.has('R')?1:0);deskYaw+=Math.max(-1,Math.min(1,tr))*dt*2.1;
-    const mv=(KEYS.has('F')?1:0)-(KEYS.has('B')?1:0);if(mv){const sp=1.8*dt*mv;deskPos[0]=Math.max(-4.6,Math.min(4.6,deskPos[0]-Math.sin(deskYaw)*sp));deskPos[1]=Math.max(-6.2,Math.min(6.2,deskPos[1]-Math.cos(deskYaw)*sp))}
+    const mv=(KEYS.has('F')?1:0)-(KEYS.has('B')?1:0);let dsh=0;if(dash.left>0){const st=Math.min(dash.left,dt);dsh=dash.dir*dash.speed*st;dash.left-=st}if(mv||dsh){const sp=5.4*dt*mv+dsh;deskPos[0]=Math.max(-4.6,Math.min(4.6,deskPos[0]-Math.sin(deskYaw)*sp));deskPos[1]=Math.max(-6.2,Math.min(6.2,deskPos[1]-Math.cos(deskYaw)*sp))}
     VIEW.rot=qAxis([0,1,0],deskYaw);VIEW.eye=[deskPos[0],EYE_H,deskPos[1]];VIEW.viewM=VIEW.proj=null;
     posHist.push({t:performance.now()/1000,x:deskPos[0],z:deskPos[1]});if(posHist.length>240)posHist.shift()}
 }
