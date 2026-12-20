@@ -209,7 +209,7 @@ function ready(){if(songOK&&panoReady){$('load').textContent='장전 완료! 도
 function makeAC(){if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume().catch(()=>{})}
 async function ensureAudio(){makeAC();if(ac.state==='suspended')await ac.resume();if(!buf)buf=await ac.decodeAudioData(bytes.slice(0))}
 const VO={};
-async function loadVO(){const ids=[...Object.keys(MV),...Object.keys(MV).map(k=>'F_'+k),'BACK','HANA','JJ','FK','OK','Y1','Y2','Y3','LOL',...Array.from({length:20},(_,i)=>'C'+(i+1)),...Array.from({length:10},(_,i)=>'T'+(i+1)*10),'BAE','HAM','RUN','GO',...SECTIONS.map(s=>s.id)];
+async function loadVO(){const ids=[...Object.keys(MV),...Object.keys(MV).map(k=>'F_'+k),'BACK','HANA','JJ','FK','OK','Y1','Y2','Y3','LOL',...Array.from({length:20},(_,i)=>'C'+(i+1)),...Array.from({length:10},(_,i)=>'T'+(i+1)*10),'BAE','HAM','RUN','GO','SHOFAR',...SECTIONS.map(s=>s.id)];
   await Promise.all(ids.map(async id=>{try{const r=await fetch('vo_'+id+'.mp3');if(r.ok)VO[id]={bytes:await r.arrayBuffer()}}catch(e){}}))}
 const voReady=loadVO();
 async function decodeVO(){for(const k in VO){if(!VO[k].buf&&VO[k].bytes){try{VO[k].buf=await ac.decodeAudioData(VO[k].bytes.slice(0))}catch(e){}}}}
@@ -231,6 +231,17 @@ function sfx(kind){if(!ac)return;const now=ac.currentTime;const n=ac.createBuffe
   f.frequency.setValueAtTime(kind==2?900:2600,now);f.frequency.exponentialRampToValueAtTime(kind==2?500:6000,now+.15);f.Q.value=kind==2?3:1.2;
   const gn=ac.createGain();gn.gain.value=kind<0?.12:.35;n.connect(f).connect(gn).connect(ac.destination);n.start(now);
   if(kind==2||kind==1){const o=ac.createOscillator(),og=ac.createGain();o.type=kind==2?'triangle':'square';o.frequency.setValueAtTime(kind==2?420:180,now);o.frequency.exponentialRampToValueAtTime(90,now+.12);og.gain.setValueAtTime(.18,now);og.gain.exponentialRampToValueAtTime(.001,now+.14);o.connect(og).connect(ac.destination);o.start(now);o.stop(now+.15)}}
+function bigDrum(when,gain,f0){ // 웅장한 큰북: 낮은 울림 + 가죽 타격음 + 긴 여운
+  const o=ac.createOscillator(),gn=ac.createGain();o.type='sine';o.frequency.setValueAtTime(f0||110,when);o.frequency.exponentialRampToValueAtTime(38,when+.6);
+  gn.gain.setValueAtTime(.0001,when);gn.gain.exponentialRampToValueAtTime(gain,when+.008);gn.gain.exponentialRampToValueAtTime(.001,when+1.4);o.connect(gn).connect(ac.destination);
+  const n=ac.createBufferSource(),len=Math.floor(ac.sampleRate*.25),bf=ac.createBuffer(1,len,ac.sampleRate),dd=bf.getChannelData(0);for(let i=0;i<len;i++)dd[i]=(Math.random()*2-1)*Math.pow(1-i/len,4);
+  n.buffer=bf;const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=700;const g2=ac.createGain();g2.gain.value=gain*.9;n.connect(f).connect(g2).connect(ac.destination);
+  const s=Math.max(ac.currentTime,when);o.start(s);o.stop(s+1.5);n.start(s);scheduled.push(o,n)}
+function recordFanfare(){ // 신기록: 북 연타(점점 크게) → 쾅쾅쾅 → 쇼파르 빠밤×3. 끝나는 시각(오디오 시계)을 돌려준다
+  gains();let w=ac.currentTime+.3;for(let i=0;i<16;i++){const k=i/15;bigDrum(w+i*.13,.25+k*.55,90+k*30)}
+  w+=16*.13+.05;bigDrum(w,1,120);bigDrum(w+.45,1,100);bigDrum(w+.9,1.1,85);w+=1.5;bigDrum(w,.8,70);
+  const v=VO.SHOFAR;if(!v||!v.buf)return w+1;
+  const s=ac.createBufferSource(),gn=ac.createGain();s.buffer=v.buf;gn.gain.value=1.6;s.connect(gn).connect(voGain);s.start(w);scheduled.push(s);return w+v.buf.duration+.3}
 function stopScheduled(){scheduled.forEach(s=>{try{s.stop()}catch(e){}});scheduled=[]}
 
 /* ================= 3D 수학 (오른손 좌표: x 오른쪽, y 위, -z 정면) ================= */
@@ -465,12 +476,13 @@ function finish(){
   $('rBelt').textContent=b.n+' 획득!';$('rBelt').style.color=bi===5?'#fff':b.c;
   {const c=$('rPatch'),x=c.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);x.translate(c.width/2,c.height/2);drawPatchShape(x,c.width*.86,bi,true)}
   $('rStats').innerHTML=[['점수',S.score.toLocaleString()],['정확도',acc+'%'],['완벽',S.cnt.p],['좋다',S.cnt.g],['아슬',S.cnt.o],['놓침·틀림',S.cnt.m],['헛칼(안 보고 벰)',S.cnt.blind],['발놀림 가산',S.cnt.foot],['최대 연속',S.maxCombo],['단계',['초급','중급','고급','실전'][S.lv]]].map(([a,v])=>`<span>${a}</span><b>${v}</b>`).join('');
+  let rec=false;
   if(S.endless){const sec=Math.round((performance.now()-S.startT)/1000);$('rBelt').textContent='LV '+S.level+' 도달! '+b.n;
     $('rStats').innerHTML=[['도달 레벨','LV '+S.level],['수련 시간',Math.floor(sec/60)+'분 '+(sec%60)+'초'],['베고 막은 수',S.kills],['맞은 횟수',S.cnt.hurt],['점수',S.score.toLocaleString()],['최대 연속',S.maxCombo],['완벽',S.cnt.p],['발놀림 가산',S.cnt.foot]].map(([a,v])=>`<span>${a}</span><b>${v}</b>`).join('');
-    const ob=store.get('gba_bestLv',0);if(S.level>ob)store.set('gba_bestLv',S.level)}
-  const old=store.get('gba_best',null);if(!old||S.score>old.score)store.set('gba_best',{score:S.score,belt:b.n});bestLine();
+    const ob=store.get('gba_bestLv',0);if(S.level>ob){store.set('gba_bestLv',S.level);rec=S.kills>0}}
+  const old=store.get('gba_best',null);if(!old||S.score>old.score){store.set('gba_best',{score:S.score,belt:b.n});if(S.score>0)rec=true}bestLine();
   $('joLine').textContent=['오늘 첫 검을 잡았습니다. 도장에서 이어가십시오!','검이 손에 붙기 시작했습니다!','몸이 검을 따라갑니다. 진짜 검객의 길!','합을 읽는 눈이 생겼습니다!','적장이 두려워합니다. 사범의 기개!','최고 패치! 이순신의 검이 깃들었습니다!'][bi];
-  $('bStop').hidden=true;$('turn').hidden=true;ceremony();
+  $('bStop').hidden=true;$('turn').hidden=true;ceremony(rec);
 }
 /* ---- 정식 수련 마침 의식: 차렷 · 국기에 대하여 경례 · 바로 · 차렷 · 관장님께 경례(EAST SEA!) · 화이팅(와!) + 군가 「이천의 함성」 ---- */
 let endBuf=null;fetch('ending.mp3').then(r=>r.arrayBuffer()).then(a=>{endBuf=a}).catch(()=>{});
@@ -487,9 +499,11 @@ function drawFlag(){const c=$('cerFlag'),x=c.getContext('2d'),w=c.width,h=c.heig
   x.fillStyle='#cd2e3a';x.beginPath();x.arc(-r/2,0,r/2,0,Math.PI*2);x.fill();x.fillStyle='#0047a0';x.beginPath();x.arc(r/2,0,r/2,0,Math.PI*2);x.fill();x.restore();
   const tri=(ang,pat)=>{x.save();x.translate(w/2,h/2);x.rotate(ang);x.translate(0,-h*.38);x.fillStyle='#000';const bw=r*1.0,bh=r/6;pat.forEach((br,i)=>{const y=i*bh*1.5-bh*1.5;if(br)x.fillRect(-bw/2,y,bw,bh);else{x.fillRect(-bw/2,y,bw*.45,bh);x.fillRect(bw*.05,y,bw*.45,bh)}});x.restore()};
   const a=Math.atan2(2,3);tri(-Math.PI/2+a,[1,1,1]);tri(Math.PI/2+a,[0,0,0]);tri(Math.PI/2-a,[1,0,1]);tri(-Math.PI/2-a,[0,1,0])}
-async function ceremony(){
+async function ceremony(rec){
   cerOn=true;const cmd=$('cerCmd'),sub=$('cerSub'),flag=$('cerFlag');$('cer').hidden=false;flag.hidden=true;drawFlag();
   const step=async(c,sb,tts,pause)=>{if(!cerOn)return;cmd.textContent=c;sub.textContent=sb||'';await say(tts||c);if(cerOn)await wait(pause||400)};
+  if(rec&&ac){cmd.style.color='#e8b43c';cmd.textContent='최고 기록!';sub.textContent='쇼파르를 울려라!';const end=recordFanfare(),lim=performance.now()+12000;
+    while(cerOn&&ac.currentTime<end&&performance.now()<lim)await wait(80);if(cerOn)cmd.style.color='#fff'}
   await step('수련 끝!','오늘 수련을 마칩니다','이상으로 수련을 마치겠습니다.',500);
   await step('전체, 차렷!','','전체, 차렷!',600);
   if(cerOn){flag.hidden=false}await step('국기에 대하여','경례!','국기에 대하여, 경례!',1800);
@@ -500,7 +514,7 @@ async function ceremony(){
   if(cerOn){music();cmd.textContent='이순신검도 민족정기사관학교';sub.textContent='화이팅!';await say('이순신검도 민족정기사관학교, 화이팅!',1.1);if(cerOn){cheerNow();cmd.textContent='와아아!';sub.textContent='';await wait(1800)}}
   endCer();
 }
-function endCer(){if(!cerOn&&$('cer').hidden)return;const skipped=cerOn&&$('cer').hidden===false;cerOn=false;try{speechSynthesis.cancel()}catch(e){}$('cer').hidden=true;$('cerCmd').style.color='#fff';$('end').hidden=false;if(!endSrc)music()}
+function endCer(){if(!cerOn&&$('cer').hidden)return;const skipped=cerOn&&$('cer').hidden===false;cerOn=false;stopScheduled();try{speechSynthesis.cancel()}catch(e){}$('cer').hidden=true;$('cerCmd').style.color='#fff';$('end').hidden=false;if(!endSrc)music()}
 $('cerSkip').onclick=endCer;
 $('bShare').onclick=async()=>{const b=store.get('gba_best',null),url='https://aaad8838.github.io/geomui-bakja-ar/',txt=`⚔ 이순신검도 「검의 박자」 — 나는 ${b?b.score.toLocaleString()+'점 · '+b.belt:'도전 중'}! 너도 용두도장에서 한판 붙어 보자!`;
   try{if(navigator.share){await navigator.share({title:'이순신검도 검의 박자',text:txt,url});return}}catch(e){if(e&&e.name==='AbortError')return}
