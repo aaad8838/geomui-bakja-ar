@@ -340,7 +340,7 @@ function curBelt(){const p=S.score/S.maxScore;let k=0;BELTS.forEach((b,i)=>{if(p
 // 세계 방위: 출정 순간 바라본 쪽이 정면(0°)
 function baseYaw(){return mode==='xr'?(xrYaw0||0):0}
 function dirVec(deg){const a=baseYaw()-deg*Math.PI/180;return[-Math.sin(a),0,-Math.cos(a)]}
-const START_D=8,HIT_D=2.6,FOE_H=1.75;
+const START_D=5.2,HIT_D=2.8,FOE_H=1.75;
 function foeWorld(n,t){
   const p=Math.max(0,Math.min(1,1-(n.t-t)/n.trav)),e=1-Math.pow(1-p,2),dist=START_D-(START_D-HIT_D)*e;
   const P=VIEW.eye;if(!n.anchor){const d=dirVec(n.dir);n.anchor=[P[0]+d[0]*START_D,P[2]+d[2]*START_D]}
@@ -412,7 +412,7 @@ addEventListener('keydown',e=>{if(e.repeat||!S||!playing)return;const k=e.key.to
 /* ================= 가상 용두도장 (360° 파노라마를 한 번만 그려 두고 돌려 보기) ================= */
 const PPD=9,MARG=70,PF=PPD*180/Math.PI,EL_LO=1.95,EL_HI=1.3;
 const PW=Math.round((360+2*MARG)*PPD),PH=Math.round((EL_LO+EL_HI)*PF),HZ=Math.round(EL_HI*PF);
-const ROOM={hw:9,ceil:4.4};
+const ROOM={hx:5.5,hz:7.25,ceil:3.0};
 let PANO=null,panoReady=false,panoPct=0;
 function panel(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');draw(x,w,h);return{w,h,d:new Uint32Array(x.getImageData(0,0,w,h).data.buffer)}}
 function txt(x,s,px,y,col,font,w){x.font=`${font} ${px}px "Black Han Sans","Noto Sans KR",sans-serif`;x.fillStyle=col;x.textAlign='center';x.textBaseline='middle';x.fillText(s,w/2,y)}
@@ -441,50 +441,60 @@ function makePanels(){
 }
 const rgb=(r,g,b)=>(255<<24)|(Math.max(0,Math.min(255,b|0))<<16)|(Math.max(0,Math.min(255,g|0))<<8)|Math.max(0,Math.min(255,r|0));
 const hash=n=>{n=(n^61)^(n>>>16);n=n+(n<<3);n=n^(n>>>4);n=Math.imul(n,0x27d4eb2d);n=n^(n>>>15);return(n>>>0)/4294967295};
+async function loadTex(src){const im=new Image();im.src=src;await im.decode();const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const x=c.getContext('2d');x.drawImage(im,0,0);return{w:c.width,h:c.height,d:new Uint32Array(x.getImageData(0,0,c.width,c.height).data.buffer)}}
+const samp=(t,u,v)=>t.d[Math.min(t.h-1,Math.max(0,(v*t.h)|0))*t.w+Math.min(t.w-1,Math.max(0,(u*t.w)|0))];
+// 실제 용두도장: 가로 11m × 세로 14.5m × 높이 3m, 정면은 주황 벽과 대형 벽화, 좌우는 사진 그대로
 async function buildPano(onP){
+  const T={};try{[T.e,T.w,T.mb,T.ml,T.mr]=await Promise.all(['dojo_e.jpg','dojo_w.jpg','dojo_mb.jpg','dojo_ml.jpg','dojo_mr.jpg'].map(loadTex))}catch(e){}
   const c=document.createElement('canvas');c.width=PW;c.height=PH;const x=c.getContext('2d');
-  const img=x.createImageData(PW,PH),D=new Uint32Array(img.data.buffer),panels=makePanels(),hw=ROOM.hw,eye=1.55,ceil=ROOM.ceil;
-  const byWall={N:[],E:[],S:[],W:[]};panels.forEach(p=>byWall[p.wall].push(p));
-  const az0=-180-MARG,base=360*PPD;
+  const img=x.createImageData(PW,PH),D=new Uint32Array(img.data.buffer),HX=ROOM.hx,HZ2=ROOM.hz,eye=1.55,ceil=ROOM.ceil;
+  const base=360*PPD,off=MARG*PPD;
+  const FRONT=[{t:'ml',u0:-3.5,u1:-2.3,h0:.55,h1:2.55},{t:'mb',u0:-1.75,u1:1.75,h0:.55,h1:2.6},{t:'mr',u0:2.15,u1:3.3,h0:.5,h1:2.7}];
   for(let col=0;col<base;col++){
     const az=(col/PPD-180)*Math.PI/180,dx=Math.sin(az),dz=-Math.cos(az);
-    const tx=Math.abs(dx)>1e-6?hw/Math.abs(dx):1e9,tz=Math.abs(dz)>1e-6?hw/Math.abs(dz):1e9,tw=Math.min(tx,tz);
+    const tx=Math.abs(dx)>1e-6?HX/Math.abs(dx):1e9,tz=Math.abs(dz)>1e-6?HZ2/Math.abs(dz):1e9,tw=Math.min(tx,tz);
     let wall,u;if(tx<tz){wall=dx>0?'E':'W';const pz=dz*tw;u=dx>0?pz:-pz}else{wall=dz<0?'N':'S';const px=dx*tw;u=dz<0?px:-px}
-    const pillar=Math.abs(((u+hw)%4.5)-2.25)>2.05,list=byWall[wall];
     for(let row=0;row<PH;row++){
-      const dy=(HZ-row)/PF;let h=eye+dy*tw,col32;
+      const dy=(HZ-row)/PF;let h=eye+dy*tw,r,g,b,v=-1;
       if(h<0){const t=eye/-dy,fx=dx*t,fz=dz*t;
-        // 나무 마루: 판재 결 · 이음매 · 벽 쪽 그늘 · 가운데 시합장 흰 선
-        const pl=Math.floor((fx+50)/.19),seg=Math.floor((fz+50+hash(pl)*2.4)/2.4),v=hash(pl*7+seg*131);
-        let r=188+v*30,g=140+v*24,b=86+v*16;const fu=(fx+50)/.19-pl;if(fu<.05)r*=.72,g*=.72,b*=.72;
-        const fs=((fz+50+hash(pl)*2.4)/2.4)%1;if(fs<.008)r*=.78,g*=.78,b*=.78;
-        const grain=Math.sin((fz*9+hash(pl)*20))*6;r+=grain;g+=grain*.8;b+=grain*.5;
-        const ed=Math.min(hw-Math.abs(fx),hw-Math.abs(fz)),ao=.72+.28*Math.min(1,ed/2.2);r*=ao;g*=ao;b*=ao;
-        const cd=Math.hypot(fx,fz),sh=1+.18*Math.max(0,1-cd/7);r*=sh;g*=sh;b*=sh;
-        const inC=Math.abs(fx)<5.5&&Math.abs(fz)<5.5,onL=inC&&(5.5-Math.max(Math.abs(fx),Math.abs(fz))<.07);if(onL){r=238;g=236;b=226}
-        if(Math.abs(fz+1.3)<.04&&Math.abs(fx)<.5||Math.abs(fz-1.3)<.04&&Math.abs(fx)<.5){r=200;g=40;b=46}
-        col32=rgb(r,g,b);
+        // 바닥: 청회색 바닥 + 가운데 연회색 매트 + 검 모양 붓글씨 + 붉은 낙관 + 글귀 줄
+        r=139;g=147;b=160;
+        if(Math.abs(fx)<3.9&&Math.abs(fz)<5.6){r=203;g=205;b=207;
+          if(Math.abs(fx)<.13&&fz>-5.1&&fz<4.2&&hash(((fz*14)|0)*13+((fx*30)|0))>.45){r=g=b=58}
+          if(Math.abs(fz-3.6)<.06&&Math.abs(fx)<.55){r=g=b=40}
+          if((fx>1.0&&fx<2.9&&fz>-4.3&&fz<-.4||fx<-1.0&&fx>-2.9&&fz>1.0&&fz<4.2)&&((fx*10)%1+1)%1<.18&&hash((fx*10|0)*7+(fz*25|0))>.3){r=g=b=60}
+          if(Math.abs(fx-2.7)<.35&&Math.abs(fz-3.3)<.35||Math.abs(fx+2.6)<.22&&Math.abs(fz+4.8)<.22){r=196;g=58;b=58;if(hash((fx*60|0)*31+(fz*60|0))>.6){r=220;g=170;b=170}}
+          if(Math.abs(Math.abs(fx)-3.9)<.03||Math.abs(Math.abs(fz)-5.6)<.03){r=180;g=182;b=184}}
+        const ed=Math.min(HX-Math.abs(fx),HZ2-Math.abs(fz)),ao=.8+.2*Math.min(1,ed/1.5);
+        const sp=1+.12*Math.max(0,1-Math.hypot(((fx+55)%1.1)-.55,((fz+55)%1.1)-.55)/.5);r*=ao*sp;g*=ao*sp;b*=ao*sp;
       }else if(h>ceil){const t=(ceil-eye)/dy,fx=dx*t,fz=dz*t;
-        // 천장: 서까래 + 조명
-        let r=92,g=66,b=44;if(Math.abs(((fx+50)%3)-1.5)>1.38){r=58;g=40;b=26}
-        const lx=Math.abs(((fx+50)%4.5)-2.25),lz=Math.abs(((fz+50)%3)-1.5);if(lx<.9&&lz<.18){r=255;g=250;b=232}
-        col32=rgb(r,g,b);
+        // 천장: 흰 천장 + 원형 LED 다운라이트 + 분홍 테두리
+        r=232;g=234;b=233;const lx=((fx+55)%1.1)-.55,lz=((fz+55)%1.1)-.55,ld=Math.hypot(lx,lz);if(ld<.09){r=g=255;b=250}else if(ld<.16){r=g=b=245}
+        const px=Math.abs(fx),pz=Math.abs(fz+2.5);if(Math.abs(Math.max(px/2.4,pz/1.8)-1)<.04){r=214;g=120;b=140}
+        if(fz<-HZ2+.25){r=90;g=150;b=255}
       }else{
-        // 벽: 아래 나무 징두리 · 위 미색 회벽 · 기둥 · 윗 보
-        let r,g,b;
-        if(h<1.0){r=104;g=70;b=44;if(h>.95)r=g=b=60}else if(h>ceil-.45){r=70;g=46;b=30}else{r=239;g=230;b=210}
-        if(pillar&&h>=1.0){r=98;g=64;b=38}
-        let hit=null;for(const p of list)if(u>=p.u0&&u<=p.u1&&h>=p.h0&&h<=p.h1){hit=p;break}
-        if(hit){const im=hit.img,ix=Math.min(im.w-1,((u-hit.u0)/(hit.u1-hit.u0)*im.w)|0),iy=Math.min(im.h-1,((hit.h1-h)/(hit.h1-hit.h0)*im.h)|0);D[row*PW+col+MARG*PPD]=im.d[iy*im.w+ix];continue}
-        const sd=wall==='W'||wall==='E'?.93:1,fl=1-.12*Math.max(0,1-h/.4);r*=sd*fl;g*=sd*fl;b*=sd*fl;
-        col32=rgb(r,g,b);
+        if(wall==='E'&&T.e)v=samp(T.e,(u+HZ2)/(2*HZ2),(ceil-h)/ceil);
+        else if(wall==='W'&&T.w)v=samp(T.w,(u+HZ2)/(2*HZ2),(ceil-h)/ceil);
+        else if(wall==='N'){ // 정면: 주황 벽 · 벽화 셋 · 문 · 에어컨 · 파란 조명띠
+          r=240;g=150;b=52;if(Math.abs(((u+55)%2.6)-1.3)>1.18){r=218;g=128;b=40}
+          if(h>2.6){r=232;g=140;b=48}if(h>2.78&&h<2.9){r=90;g=150;b=255}if(h<.12){r=170;g=95;b=30}
+          if(u>-5.3&&u<-4.3&&h<2.25){r=236;g=146;b=56;if(Math.abs(u+4.45)<.04&&Math.abs(h-1.05)<.05){r=g=b=90}}
+          if(u>3.6&&u<4.15&&h<1.95){r=g=b=238;if(h<.9&&((h*30)%1)<.35){r=g=b=200}}
+          for(const p of FRONT){const tex=T[p.t];if(u>=p.u0-.05&&u<=p.u1+.05&&h>=p.h0-.05&&h<=p.h1+.05){if(!tex||u<p.u0||u>p.u1||h<p.h0||h>p.h1){r=g=b=246}else v=samp(tex,(u-p.u0)/(p.u1-p.u0),(p.h1-h)/(p.h1-p.h0));break}}
+        }else{ // 뒤: 연노랑 벽 · 파랑/연두 보호 매트 · 나무문 둘 · 노란 테 관람창
+          r=233;g=228;b=206;
+          if(h<1.05){const band=Math.floor(h/.33);if(band===1){r=134;g=206;b=60}else{r=40;g=150;b=220}if(((u+55)%1.2)<.03||((h%.33)<.02)){r*=.8;g*=.8;b*=.8}if(h<.08){r=g=b=150}}
+          const door=(c0)=>u>c0-.55&&u<c0+.55&&h<2.15;
+          if(door(-3.6)||door(3.4)){const c0=door(-3.6)?-3.6:3.4;r=204;g=168;b=120;if(Math.abs(u-c0)>.47||h>2.08){r=236;g=190;b=40}else if(h>1.2&&h<1.95&&Math.abs(u-c0)<.32){r=200;g=220;b=228}}
+          if(u>-1.4&&u<.6&&h>1.15&&h<2.1){r=236;g=190;b=40;if(u>-1.3&&u<.5&&h>1.23&&h<2.02){r=176;g=200;b=222}}
+        }
+        if(v<0){const sd=wall==='S'?.95:1;r*=sd;g*=sd;b*=sd}
       }
-      D[row*PW+col+MARG*PPD]=col32;
+      D[row*PW+col+off]=v>=0?v:rgb(r,g,b);
     }
     if(col%120===0){onP&&onP(col/base);await new Promise(r=>setTimeout(r,0))}
   }
-  // 이음새 여백: 360° 앞뒤로 복사
-  const m=MARG*PPD;for(let row=0;row<PH;row++){const o=row*PW;for(let i=0;i<m;i++){D[o+i]=D[o+base+i];D[o+m+base+i]=D[o+m+i]}}
+  for(let row=0;row<PH;row++){const o=row*PW;for(let i=0;i<off;i++){D[o+i]=D[o+base+i];D[o+off+base+i]=D[o+off+i]}}
   x.putImageData(img,0,0);PANO=c;panoReady=true;onP&&onP(1);
 }
 const FOVY=()=>mode==='desk'?62:58;
