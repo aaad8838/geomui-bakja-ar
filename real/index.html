@@ -729,7 +729,7 @@ async function buildPano(onP){
     if(col%120===0){onP&&onP(col/base);await new Promise(r=>setTimeout(r,0))}
   }
   for(let row=0;row<PH;row++){const o=row*PW;for(let i=0;i<off;i++){D[o+i]=D[o+base+i];D[o+off+base+i]=D[o+off+i]}}
-  x.putImageData(img,0,0);PANO=c;panoReady=true;onP&&onP(1);
+  x.putImageData(img,0,0);/* 깜박임 막기: 4,500화소짜리 한 장은 휴대폰 그래픽 칩 한도(4,096)를 넘어 깜박이거나 비므로, 1,500화소 조각 셋(+이음 2화소)으로 나눠 그린다 */const TW=1500,tiles=[];for(let sx=0;sx<PW;sx+=TW){const w=Math.min(TW+2,PW-sx);let t;try{t=await createImageBitmap(c,sx,0,w,PH)}catch(e){t=document.createElement('canvas');t.width=w;t.height=PH;t.getContext('2d').drawImage(c,sx,0,w,PH,0,0,w,PH)}tiles.push([t,sx])}PANO=tiles;panoReady=true;onP&&onP(1);
 }
 /* ===== 원정 워프: 23관문 수련장 (제미나이가 그린 실사 360° 파노라마, 8px/도) ===== */
 const STAGES=[
@@ -795,7 +795,7 @@ function drawPano(){
   if(SB){const scS=fy/SPF*kz,px=(a+180)*SPPD,w=360*SPPD;g.save();g.translate(s0.x,s0.y);g.rotate(ang);g.scale(scS,scS);g.imageSmoothingEnabled=true;
     const half=W/scS*1.2;for(const o of[-w,0,w]){const x0=-px+o;if(x0<half&&x0+w>-half)g.drawImage(SB,x0-.6,-SHZ,SB.width+1.2,SB.height)}if(SB.ov)for(const q of SB.ov)if(q)for(const o of[-w,0,w]){const x=o-px+q[1],e=q[0].width/q[3];if(x<half&&x+e>-half){const y=q[2]-SHZ,hh=q[0].height/q[3],s=q[4];if(s&&s.length>1){const T=performance.now()/6000,n=Math.floor(T),a=(T-n)*6;if(a<1){g.drawImage(s[(n+s.length-1)%s.length],x,y,e,hh);const ga=g.globalAlpha;g.globalAlpha=ga*a;g.drawImage(s[n%s.length],x,y,e,hh);g.globalAlpha=ga}else g.drawImage(s[n%s.length],x,y,e,hh)}else g.drawImage(q[0],x,y,e,hh)}}g.restore();return true}
   const px=(a+180+MARG)*PPD;
-  g.save();g.translate(s0.x,s0.y);g.rotate(ang);g.scale(sc*kz,sc*kz);g.imageSmoothingEnabled=true;g.drawImage(PANO,-px,-HZ);g.restore();
+  g.save();g.translate(s0.x,s0.y);g.rotate(ang);g.scale(sc*kz,sc*kz);g.imageSmoothingEnabled=true;{const half=Math.hypot(W,H)/(sc*kz)*1.2;for(const[t,sx]of PANO){const x0=sx-px;if(x0<half&&x0+t.width>-half)g.drawImage(t,x0,-HZ)}}g.restore();
   return true;
 }
 
