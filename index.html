@@ -76,7 +76,7 @@ button:disabled{opacity:.55;cursor:wait}
   <p class="warn">⚠ 제자리에서 몸만 돌리며 하십시오. 주변 1m를 비우고, 폰은 두 손으로 꽉 쥐십시오.</p>
   <p class="how">적이 나타나면 먼저 <b>「오른쪽, 우하사선 방어!」</b>처럼 숙제를 불러 줍니다. 듣자마자 그쪽으로 몸을 돌려 적을 화면 가운데 두고, 「지금!」 종이 울릴 즈음 화면 <b>가운데서</b> 점선 화살표대로 그으십시오. 초급은 조금 일찍 베어도 인정합니다. <b style="color:#ffcf5a">금색</b>은 공격, <b style="color:#7cc4ff">파란색</b>은 방어입니다. 적을 보지 않고 그으면 헛칼입니다.</p>
   <div class="row"><button class="alt" id="bVo">구령 소리: 켬</button><button class="alt" id="bFoot">발놀림 수련: 켬</button><button class="alt" id="bWarp">🌏 원정 워프: 켬</button></div>
-  <p class="how"><b>🌏 원정 워프</b>: 여섯 번 베고 막을 때마다 수련장이 바뀝니다. 도장 → 죽림 → 솔숲 → 들판 → 강가 → 바다 → 몽골 별밤 → 캐나다 → 코네티컷 → 워싱턴 → 서울 → 광주 → 한산도 통제영 → 거북선 → 명량 울돌목!</p>
+  <p class="how"><b>🌏 원정 워프</b>: 여섯 번 베고 막을 때마다 수련장이 바뀝니다. 용두도장 → 풍암 본관 → 수완 도장 → 화담서원 → 나주 나빌레라 → 소쇄원 → 희경루 → 코네티컷 → 국립5·18민주묘지 → 무등산 광석대 → 죽림 → 솔숲 → 들판 → 강가 → 바다 → 몽골 별밤 → 캐나다 → 워싱턴 → 서울 → 한산도 통제영 → 거북선 → 명량 울돌목 → 광주!</p>
   <p class="how"><b>발놀림 수련</b>: 공격은 「들어가며」 한 걸음 들어가 베고, 방어는 「빠지며」 한 걸음 빠져 막으십시오. 걸음이 잡히면 가산점이 붙습니다.</p>
   <div class="sync">박자가 어긋나면 보정 <button class="alt" id="sMinus" aria-label="박자 보정 빠르게">−</button><b id="sVal">0ms</b><button class="alt" id="sPlus" aria-label="박자 보정 느리게">+</button></div>
   <p class="how" id="bestLine"></p>
@@ -729,9 +729,18 @@ async function buildPano(onP){
   for(let row=0;row<PH;row++){const o=row*PW;for(let i=0;i<off;i++){D[o+i]=D[o+base+i];D[o+off+base+i]=D[o+off+i]}}
   x.putImageData(img,0,0);PANO=c;panoReady=true;onP&&onP(1);
 }
-/* ===== 원정 워프: 15관문 수련장 (미리 그려 둔 360° 파노라마, 8px/도) ===== */
+/* ===== 원정 워프: 23관문 수련장 (미리 그려 둔 360° 파노라마, 8px/도) ===== */
 const STAGES=[
  {f:null,n:'회룡고조 용두도장',s:'출정! 도장에서 검을 잡았다'},
+ {f:'st_pungam.jpg',n:'이순신검도 풍암 본관',s:'성실 하나로, 감동을 주는 검을 들어라!',o:[['ov_pungam_m.webp',352,534,6],['ov_pungam_e.webp',378,513,4],['ov_pungam_g.webp',108,523,4],['ov_pungam_s.webp',2684,520,4],['ov_pungam_w.webp',1071,619,5],['ov_pungam_n0.webp',1191,638,8],['ov_pungam_n1.webp',1245,641,8],['ov_pungam_n2.webp',1305,643,8],['ov_pungam_v0.webp',1676,576,6,['ov_pungam_v1.webp','ov_pungam_v2.webp','ov_pungam_v3.webp','ov_pungam_v4.webp','ov_pungam_v5.webp']],['ov_pungam_p0.webp',1613,570,6],['ov_pungam_p1.webp',1568,570,4],['ov_pungam_p2.webp',1520,570,4],['ov_pungam_d.webp',2373,564,6],['ov_pungam_k.webp',1949,590,6],['ov_pungam_t.webp',1784,566,6],['ov_pungam_r.webp',2183,536,6]]},
+ {f:'st_suwan.jpg',n:'이순신검도 수완 도장',s:'세계의 벗들과 땀 흘린 자리, 다시 날아올라라!',o:[['ov_suwan_s.webp',1310,654,5],['ov_suwan_t0.webp',2132,546,4,['ov_suwan_t1.webp','ov_suwan_t2.webp','ov_suwan_t3.webp','ov_suwan_t4.webp']],['ov_suwan_d.webp',1940,541,5]]},
+ {f:'st_hwadam.jpg',n:'화담서원 앞뜰',s:'글 읽는 마음으로 검을 들어라!'},
+ {f:'st_nabi.jpg',n:'나주 나빌레라문화센터 전시장',s:'붓끝처럼 곧게, 먹 향기처럼 깊게 베어라!'},
+ {f:'st_soswae.jpg',n:'담양 소쇄원',s:'맑은 물, 맑은 바람처럼 베어라!'},
+ {f:'st_huigyeong.jpg',n:'광주 희경루',s:'누각에 올라 넓은 고을을 굽어보라!'},
+ {f:'st_ct.jpg',n:'코네티컷 농장',s:'바다 건너 형제의 땅에서 인류정기를 펼쳐라!',o:[['ov_ct_a.webp',1219,557,4],['ov_ct_b.webp',-207,570,4]]},
+ {f:'st_minju.jpg',n:'국립5·18민주묘지',s:'고개 숙여 기리고, 바른 마음으로 섭니다.'},
+ {f:'st_gwangseok.jpg',n:'무등산 광석대 규봉암',s:'눈 덮인 돌기둥처럼 굳건히 서라!'},
  {f:'st_02_bamboo.jpg',n:'죽림 수련터',s:'대나무처럼 곧게, 바람처럼 빠르게!'},
  {f:'st_03_pine.jpg',n:'솔숲',s:'푸른 솔처럼 꺾이지 않는 기상!'},
  {f:'st_04_field.jpg',n:'너른 들판',s:'탁 트인 들에서 숨을 크게 쉬어라!'},
@@ -739,20 +748,19 @@ const STAGES=[
  {f:'st_06_sea.jpg',n:'바닷가',s:'파도를 베어라, 바다가 길을 연다!'},
  {f:'st_07_mongol.jpg',n:'몽골 초원의 별밤',s:'별이 쏟아지는 초원, 말발굽 소리를 들어라!'},
  {f:'st_08_canada.jpg',n:'캐나다 대지',s:'넓은 땅, 넓은 마음, 큰 검!'},
- {f:'st_09_connecticut.jpg',n:'코네티컷 가을 마을',s:'바다 건너 동지가 사는 고장, 단풍 속 수련!'},
  {f:'st_10_dc.jpg',n:'워싱턴 DC',s:'세계의 수도에서 이순신검도를 떨쳐라!'},
  {f:'st_11_seoul.jpg',n:'서울 광화문 광장',s:'장군님 동상 앞, 노을 속 귀환!'},
- {f:'st_12_gwangju.jpg',n:'빛고을 광주 · 무등산 아래',s:'고향의 빛을 검에 담아라!'},
  {f:'st_13_tongjeyeong.jpg',n:'한산도 삼도수군 통제영',s:'장군의 본진에 입영하라!'},
  {f:'st_14_turtle.jpg',n:'거북선 등판 위',s:'돌격선 거북선, 적진으로!'},
- {f:'st_15_myeongnyang.jpg',n:'명량 울돌목',s:'신에게는 아직 열두 척의 배가 있습니다!'}];
+ {f:'st_15_myeongnyang.jpg',n:'명량 울돌목',s:'신에게는 아직 열두 척의 배가 있습니다!'},
+ {f:'st_12_gwangju.jpg',n:'빛고을 광주 · 무등산 아래',s:'고향의 빛을 검에 담아라!'}];
 const SPPD=8,SPF=SPPD*180/Math.PI,SHZ=Math.round(1.3*SPF);
 let stageIdx=0,stageLap=0;const STG={};
 async function loadStage(i){const st=STAGES[i];if(!st||!st.f||STG[i])return;STG[i]='loading';
-  try{const r=await fetch(st.f);const b=await r.blob();STG[i]=await createImageBitmap(b)}catch(e){try{const im=new Image();im.src=st.f;await im.decode();STG[i]=im}catch(e2){STG[i]=null}}}
+  try{const r=await fetch(st.f);const b=await r.blob();const B=await createImageBitmap(b);if(st.o){const ld=async f=>createImageBitmap(await(await fetch(f)).blob());B.ov=await Promise.all(st.o.map(async q=>{try{return[await ld(q[0]),q[1],q[2],q[3],q[4]?[]:null]}catch(e){return null}}));B.ov.forEach((v,j)=>{if(v&&v[4]){v[4].push(v[0]);(async()=>{await 0;for(const f of st.o[j][4])try{if(STG[i]!==B)return;v[4].push(await ld(f))}catch(e){}})()}})}STG[i]=B}catch(e){try{const im=new Image();im.src=st.f;await im.decode();STG[i]=im}catch(e2){STG[i]=null}}}
 const stageReady=i=>!STAGES[i].f||(STG[i]&&STG[i]!=='loading');
 function stageReset(){stageIdx=0;stageLap=0;freeStages(0);loadStage(1)}
-function freeStages(keep){for(const k in STG){const i=+k;if(i!==keep&&i!==(keep+1)%STAGES.length&&STG[k]&&STG[k]!=='loading'){try{STG[k].close&&STG[k].close()}catch(e){}delete STG[k]}}}
+function freeStages(keep){for(const k in STG){const i=+k;if(i!==keep&&i!==(keep+1)%STAGES.length&&STG[k]&&STG[k]!=='loading'){try{for(const v of STG[k].ov||[])if(v)for(const b of v[4]||[v[0]])b.close&&b.close();STG[k].close&&STG[k].close()}catch(e){}delete STG[k]}}}
 function warpTick(){if(!warpOn||!S||S.done)return;S.wk=(S.wk||0)+1;if(S.wk%6===0)S.warpWant=1}
 function warpUpdate(t){
   if(S.warpWant&&!(S.warpT>t-1.2)){const ni=(stageIdx+1)%STAGES.length;if(stageReady(ni)){S.warpWant=0;S.warpT=t;S.warpTo=ni;S.warpSw=0;warpSound()}else loadStage(ni)}
@@ -783,7 +791,7 @@ function drawPano(){
   const R=SB?11:Math.max(2,Math.min(ROOM.hx/Math.max(1e-3,Math.abs(d0[0])),ROOM.hz/Math.max(1e-3,Math.abs(d0[2])))),RR=Math.max(R*.35,R-fwd),kz=R/RR;
   let a=(((az+Math.atan2(lat,RR)*180/Math.PI)%360)+540)%360-180;
   if(SB){const scS=fy/SPF*kz,px=(a+180)*SPPD,w=360*SPPD;g.save();g.translate(s0.x,s0.y);g.rotate(ang);g.scale(scS,scS);g.imageSmoothingEnabled=true;
-    const half=W/scS*1.2;for(const o of[-w,0,w]){const x0=-px+o;if(x0<half&&x0+w>-half)g.drawImage(SB,x0,-SHZ)}g.restore();return true}
+    const half=W/scS*1.2;for(const o of[-w,0,w]){const x0=-px+o;if(x0<half&&x0+w>-half)g.drawImage(SB,x0-.6,-SHZ,SB.width+1.2,SB.height)}if(SB.ov)for(const q of SB.ov)if(q)for(const o of[-w,0,w]){const x=o-px+q[1],e=q[0].width/q[3];if(x<half&&x+e>-half){const y=q[2]-SHZ,hh=q[0].height/q[3],s=q[4];if(s&&s.length>1){const T=performance.now()/6000,n=Math.floor(T),a=(T-n)*6;if(a<1){g.drawImage(s[(n+s.length-1)%s.length],x,y,e,hh);const ga=g.globalAlpha;g.globalAlpha=ga*a;g.drawImage(s[n%s.length],x,y,e,hh);g.globalAlpha=ga}else g.drawImage(s[n%s.length],x,y,e,hh)}else g.drawImage(q[0],x,y,e,hh)}}g.restore();return true}
   const px=(a+180+MARG)*PPD;
   g.save();g.translate(s0.x,s0.y);g.rotate(ang);g.scale(sc*kz,sc*kz);g.imageSmoothingEnabled=true;g.drawImage(PANO,-px,-HZ);g.restore();
   return true;
